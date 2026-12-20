@@ -17,7 +17,10 @@ Backend service for **Keyloop Scenario A**: book a vehicle service appointment t
 
 ## Prerequisites
 
-- JDK 21
+- JDK 21. If your default `java` is a newer version (for example 25+), point `JAVA_HOME` to JDK 21 first; Gradle 8.14 cannot run on newer JDKs.
+  ```powershell
+  $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21...'   # Windows PowerShell
+  ```
 - Docker (for PostgreSQL and the Testcontainers test). Without Docker you can still run the app and most tests on H2.
 
 The Gradle wrapper is included; no Gradle install needed. On Windows use `.\gradlew.bat` instead of `./gradlew`.
@@ -143,6 +146,12 @@ I used Anthropic's **Claude** as the implementing agent and design partner, and 
 - **Concurrency was the key risk**, so I required a test that fires parallel requests at a dealership with capacity for exactly one booking and asserts exactly one confirmation, and the same test against real PostgreSQL through Testcontainers.
 - **Checked edge cases from my payment-system experience** that AI-generated code often misses: client retries (added `Idempotency-Key` with a unique constraint and payload check), back-to-back slots (exclusive end time in the overlap query), time zones (rules evaluated in the dealership's zone, stored in UTC), and lazy-loading outside a transaction (`open-in-view` disabled, read models built inside the transaction).
 - **Exercised the API manually** with Swagger UI and cURL: happy path, each 409 and 422 case, retry, cancel.
+- **Re-ran everything on a second machine (Windows, JVM in Asia/Ho_Chi_Minh, Docker Engine 29).** 14 tests failed, and the investigation found three real issues the first environment had hidden:
+  1. **Time-zone bug in the app.** `hibernate.jdbc.time_zone: UTC` made Hibernate read the `TIME` opening-hours columns as UTC and shift them into the JVM zone, so 08:00–18:00 became 15:00–01:00 and normal bookings were rejected with 422. It passed before only because that JVM ran in UTC. Fix: removed the setting; appointment times are `Instant` in `timestamptz`, so they are unaffected.
+  2. **Brittle assertion in a test.** It compared `OffsetDateTime.toString()` (`09:00+07:00`) with the API's ISO output (`09:00:00+07:00`). Fix: compare using `ISO_OFFSET_DATE_TIME`.
+  3. **PostgreSQL tests silently skipped.** Testcontainers 1.21.3 uses Docker API 1.32, which Docker Engine 29 rejects, so `disabledWithoutDocker` treated Docker as absent. Fix: pinned Testcontainers 1.21.4. All 33 tests now run, including the concurrency tests on real PostgreSQL.
+
+  Lesson: a green test suite in one environment is not proof. A skipped test looks like a passing one unless you read the report.
 - **Reviewed the trade-offs instead of accepting the first answer.** The dealership-level lock serialises bookings per dealership; I kept it because it is simple and deadlock-free at this scale, and documented the PostgreSQL exclusion constraint as the production safety net.
 
 ### Ensuring final quality

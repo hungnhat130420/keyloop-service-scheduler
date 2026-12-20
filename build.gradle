@@ -21,6 +21,9 @@ ext {
     springdocVersion = '2.8.9'
 }
 
+// Testcontainers 1.21.3 (Boot 3.5.6 default) uses Docker API 1.32, which Docker Engine 29+ rejects.
+ext['testcontainers.version'] = '1.21.4'
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

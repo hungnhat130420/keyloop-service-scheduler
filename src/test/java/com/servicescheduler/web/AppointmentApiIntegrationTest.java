@@ -15,6 +15,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.OffsetDateTime;
 
+import static java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+
 import static com.servicescheduler.TestSlots.nextWeek;
 import static com.servicescheduler.TestSlots.yesterday;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,8 +69,8 @@ class AppointmentApiIntegrationTest {
                     .andExpect(jsonPath("$.technicianId").value(1))
                     .andExpect(jsonPath("$.technicianName").value("Minh Tran"))
                     .andExpect(jsonPath("$.serviceBayId").value(1))
-                    .andExpect(jsonPath("$.startTime").value(start.toString()))
-                    .andExpect(jsonPath("$.endTime").value(start.plusHours(1).toString()));
+                    .andExpect(jsonPath("$.startTime").value(start.format(ISO_OFFSET_DATE_TIME)))
+                    .andExpect(jsonPath("$.endTime").value(start.plusHours(1).format(ISO_OFFSET_DATE_TIME)));
         }
 
         @Test
